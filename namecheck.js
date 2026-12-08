@@ -94,7 +94,6 @@ const SETTINGS = {
   quote: ["Game + package ဈေးတွက် (ml 86 x3 → စုစုပေါင်း)", "on", "onoff", "/set quote on|off"],
   orderpv: ["Customer order (ml ID server 86 x3) ကို ID စစ်ပြီး ဈေးစုစုပေါင်းပါ ပြမလား", "on", "onoff", "/set orderpv on|off"],
   idprefix: ["Group မှာ ID(Server) ပုံစံ သို့ 'id' ရှေ့ခံမှ စစ်မလား (on = ရှေ့ခံလို၊ off = ID ပို့တာနဲ့ auto စစ်)", "off", "onoff", "/set idprefix on|off"],
-  pricewatch: ["Price / Cost / USD rate ပြောင်းရင် Owner ကို table နဲ့ သတိပေး (cron ၅ မိနစ်)", "on", "onoff", "/set pricewatch on|off"],
   rich: ["Rich message (Bot API 10.3: table + ခလုတ်) သုံးမလား — ဈေးနှုန်းမှာ", "on", "onoff", "/set rich on|off (app ဗားရှင်းဟောင်းမှာ မမြင်ရရင် off)"],
   richcard: ["Name စစ်ရလဒ်ကတ်ကို Table border (rich message) နဲ့ ပြမလား", "on", "onoff", "/set richcard on|off (ပြဿနာရှိရင် off)"],
   pay: ["Payment auto-reply (KPay/Wave ... မေးရင် ဖြေမလား)", "on", "onoff", "/set pay on|off"],
@@ -155,39 +154,21 @@ let MENU_SET = false;
 async function ensureMenu(env, force = false) {
   if (!force && (MENU_SET || !env.STATE)) return;
   MENU_SET = true;
-  if (!force && (await env.STATE.get("cfg:menu:v4").catch(() => null))) return;
+  if (!force && (await env.STATE.get("cfg:menu:v6").catch(() => null))) return;
+  // Only /start in the command menu (everyone, admins and owners alike).
   const base = [
-    { command: "start", description: "📋 Menu ဖွင့်ရန်" },
-    { command: "price", description: "💰 ဈေးနှုန်း" },
-    { command: "calc", description: "🧮 Calculator" },
-    { command: "help", description: "ℹ️ အကူအညီ" },
+    { command: "start", description: "Menu ဖွင့်ရန်" },
   ];
-  const adminCmds = [
-    { command: "start", description: "📋 Menu ဖွင့်ရန်" },
-    { command: "balance", description: "💰 Wallet Balance" },
-    { command: "orders", description: "📋 Done order စာရင်း" },
-    { command: "warns", description: "⚠️ Strike ရှိသူများ" },
-    { command: "adminhelp", description: "🛠 Admin commands" },
-    { command: "calc", description: "🧮 Calculator" },
-    { command: "price", description: "💰 ဈေးနှုန်း" },
-  ];
-  const ownerCmds = [
-    { command: "start", description: "📋 Menu ဖွင့်ရန်" },
-    { command: "post", description: "📝 Post တင်ရန်" },
-    { command: "posts", description: "⏰ Schedule စာရင်း" },
-    { command: "channels", description: "📢 Channels" },
-    { command: "balance", description: "💰 Wallet Balance" },
-    { command: "orders", description: "📋 Done order စာရင်း" },
-    { command: "stats", description: "📊 Stats" },
-    { command: "health", description: "🩺 System အခြေအနေ" },
-    { command: "calc", description: "🧮 Calculator" },
-    { command: "adminhelp", description: "🛠 Admin commands" },
-  ];
+  const adminCmds = base;
+  const ownerCmds = base;
+  // drop command lists left in other scopes / languages (they would override the default one)
+  for (const type of ["default", "all_private_chats", "all_group_chats"])
+    for (const language_code of ["", "my", "en"]) await tg(env, "deleteMyCommands", { scope: { type }, language_code }).catch(() => null);
   const a = await tg(env, "setMyCommands", { commands: base }).catch(() => null);
   await tg(env, "setMyCommands", { commands: adminCmds, scope: { type: "all_chat_administrators" } }).catch(() => null);
   for (const o of idList(env.OWNER_IDS)) await tg(env, "setMyCommands", { commands: ownerCmds, scope: { type: "chat", chat_id: Number(o) } }).catch(() => null);
   const b = await tg(env, "setChatMenuButton", { menu_button: { type: "commands" } }).catch(() => null);
-  if (env.STATE && a?.ok && b?.ok) await env.STATE.put("cfg:menu:v4", "1").catch(() => {});
+  if (env.STATE && a?.ok && b?.ok) await env.STATE.put("cfg:menu:v6", "1").catch(() => {});
   return { commands: a, menu_button: b };
 }
 
@@ -1622,7 +1603,7 @@ const ADMIN_PAGES = {
       "ည ၁၁ နာရီ (မြန်မာ) Owner ဆီ အလိုလိုပို့ — <code>/set summaryhour 22</code> · <code>/set summary off</code> (Cron နဲ့ OWNER_IDS လို)",
       "",
       "<b>📝 Post တင် (Channel / Group)</b> — Bot နဲ့ private chat မှာ Owner",
-      "/start ရိုက်ရင် Menu ခလုတ်တွေ အောက်မှာ ပေါ်နေမယ် — 📝 Post တင်ရန် · ⏰ Schedule · 📢 Channels",
+      "/start ရိုက်ပြီး Menu ထဲက 📝 Post တင်ရန် · ⏰ Schedule · 📢 Channels ကို နှိပ်ပါ",
       "Post ခလုတ်တွေ: Button + 🎨 Color (အပြာ/အစိမ်း/အနီ) · 📌 Pin · 🔔 Silent · 🔗 Link preview · 📸 Album · Preview · ယခုတင် / အချိန်ခွဲ (🔁 နေ့တိုင်း/အပတ်တိုင်း)",
       "Channel မှတ်ရန်: Bot ကို channel မှာ admin လုပ်ရုံ (အလိုလိုမှတ်) (သို့) 📢 Channels ထဲက ➕ ခလုတ်နဲ့ @username ထည့် — forward မလိုပါ",
       "",
@@ -2338,17 +2319,8 @@ const onoff = (b) => (b ? "✅" : "⬜");
 const kb = (rows) => ({ keyboard: rows, resize_keyboard: true });
 const MKB = { price: "💰 ဈေးနှုန်း", calc: "🧮 Calculator" };
 // Owner's bottom keyboard (private chat): always shown again after a post is finished / cancelled. Taps are handled at the top of postFlow().
-const mainKb = () => ({
-  keyboard: [
-    [{ text: ML.new, style: "primary" }, { text: ML.list, style: "primary" }],
-    [{ text: ML.chn, style: "primary" }, { text: ML.bal, style: "primary" }],
-    [{ text: MKB.price, style: "primary" }, { text: MKB.calc, style: "primary" }],
-    [{ text: ML.help, style: "primary" }],
-  ],
-  resize_keyboard: true,
-  is_persistent: true,
-});
-const NO_KB = mainKb();   // after a post is finished / cancelled the keyboard goes back to the main menu
+const mainKb = () => ({ remove_keyboard: true });   // no bottom keyboard: the menu is opened with /start only
+const NO_KB = mainKb();   // after a post is finished / cancelled the keyboard is removed
 const cancelKb = () => kb([[{ text: PL.cancel }]]);
 const backKb = () => kb([[{ text: PL.back }]]);
 const contentKb = () => kb([[{ text: PL.album }], [{ text: PL.back }]]);
@@ -3738,6 +3710,10 @@ const HELP_PAGES = {
 const helpRows = (admin = false, priv = false) => {
   const b = (k) => ({ text: HELP_PAGES[k][0], data: "h:" + k, style: "primary" });
   const rows = [[b("n"), b("g")], [b("c"), b("t")], [b("r"), b("p")], priv ? [b("s"), b("w")] : [b("s")]];
+  if (admin && priv) {   // owner private chat: the former bottom-keyboard actions
+    rows.push([{ text: ML.new, data: "mn:post", style: "primary" }, { text: ML.list, data: "mn:posts", style: "primary" }]);
+    rows.push([{ text: ML.chn, data: "mn:channels", style: "primary" }, { text: MKB.price, data: "mn:price", style: "primary" }]);
+  }
   if (admin) rows.push([{ text: "🛠 Admin", data: "h:a", style: "primary" }, { text: "💰 Balance", data: "bl:x", style: "primary" }]);
   if (priv) rows.push([CLOSE_BTN]);
   return rows;
@@ -4358,61 +4334,16 @@ function pickPackage(entries, tok, gkey, any = false) {
   found.sort((x, y) => x.exact - y.exact);
   return found[0] || null;
 }
-// Price / Cost / USD rate watcher (cron). Reads the games fresh (this also refreshes the bot's own cache, so prices in the bot are never stale),
-// compares with the last snapshot in KV and tells the owners what changed, as a table. First run only stores the snapshot.
+// Cron: only refreshes the bot's own game/rate cache so prices in the bot are never stale.
+// It does NOT send price-change messages here (price updates belong to the price list bot, not the Name Check bot).
 async function priceWatch(env) {
-  if (!env.STATE || S.pricewatch === "off" || S.maint === "on") return;
+  if (!env.STATE || S.maint === "on") return;
   GDOCS = { t: 0, docs: GDOCS.docs };
   await env.STATE.delete("fs:games").catch(() => {});
   PKG = { src: null, map: null };
-  const docs = await loadGameDocs(env);
-  if (!docs.length) return;
+  await loadGameDocs(env).catch(() => {});
   RATE = { t: 0, v: 0, src: "" };
-  const rate = await storeRate(env);
-  const snap = {};
-  for (const o of docs) {
-    if (!o || !o.name || !Array.isArray(o.packages)) continue;
-    const gname = String(o.name) + (o.serverName ? ` (${o.serverName})` : "");
-    for (const p of o.packages) {
-      if (!p || !p.amount || !(Number(p.price) > 0)) continue;
-      snap[`${gname}|${p.amount}`] = [Number(p.price), Number(p.cost) || 0];
-    }
-  }
-  const prev = await env.STATE.get("pw:snap", "json").catch(() => null);
-  await env.STATE.put("pw:snap", JSON.stringify({ rate, snap }));
-  if (!prev || !prev.snap) return;
-  const prRows = [];   // [game, package, old, now]  (old 0 = new package)
-  for (const [k, [pr, co]] of Object.entries(snap)) {
-    const old = prev.snap[k];
-    const [g, a] = k.split("|");
-    if (!old) prRows.push([g, a, 0, pr]);
-    else if (old[0] !== pr) prRows.push([g, a, old[0], pr]);   // Store prices only (no cost)
-  }
-  const lines = [];
-  // USD rate changes are not reported (only Store package prices are)
-  const total = prRows.length;
-  if (!total && !lines.length) return;
-  const fmtN = (n) => (n > 0 ? Number(n).toLocaleString("en-US") : "-");
-  const pct = (a, b) => (a > 0 ? `${b >= a ? "+" : "-"}${Math.abs(((b - a) / a) * 100).toFixed(1)}%` : "New");
-  if (total > 60) {   // a rate change rescales every cost: one summary line instead of hundreds of rows
-    lines.push(`<b>${total}</b> package ရဲ့ ဈေးပြောင်းသွားပါတယ်`);
-    return notifyOwners(env, `<b>Price update</b>\n` + lines.join("\n"));
-  }
-  const tbl = (cap, rs) => (rs.length
-    ? `<p>${cap}</p><table bordered striped><tr>${["Package", "Old", "Now", "Change"].map((c) => `<td align="center"><b>${c}</b></td>`).join("")}</tr>` +
-      rs.map((r) => `<tr><td align="center">${esc(r[1])}</td><td align="center">${fmtN(r[2])}</td><td align="center">${fmtN(r[3])}</td><td align="center">${pct(r[2], r[3])}</td></tr>`).join("") + `</table>`
-    : "");
-  const games = [...new Set(prRows.map((r) => r[0]))];
-  const rich = lines.map((l) => `<p>${l}</p>`).join("") + games.map((g) => `<h3>${esc(g)}</h3>` + tbl("Price updated (MMK)", prRows.filter((r) => r[0] === g))).join("");
-  const bullets = prRows.map((r) => `• <b>${esc(r[0])}</b> <code>${esc(r[1])}</code> — ${fmtN(r[2])} > ${fmtN(r[3])}`).slice(0, 30);
-  const plain = `<b>Price update</b>\n` + [...lines, ...bullets].join("\n");
-  await Promise.all(idList(env.OWNER_IDS).map(async (o) => {
-    if (S.rich !== "off") {
-      const r = await tg(env, "sendRichMessage", { chat_id: o, rich_message: { html: rich } }).catch(() => null);
-      if (r?.ok) return;
-    }
-    await tg(env, "sendMessage", { chat_id: o, text: plain, parse_mode: "HTML" }).catch(() => {});
-  }));
+  await storeRate(env).catch(() => {});
 }
 
 // Live G2Bulk wallet in USD (null = could not read it; the order call itself is then the check).
@@ -4719,7 +4650,7 @@ async function handle(u, env) {
   {
     const isPayCmd = /^\/pay(@\w+)?(\s|$)/i.test(text);
     const chatOk = isPrivate || !idList(env.ALLOWED_CHATS).length || idList(env.ALLOWED_CHATS).includes(String(chat));
-    if (chatOk && (isPayCmd || S.pay !== "off") && (isPayCmd || (!text.startsWith("/") && !/\d{5,}/.test(text) && text.length <= 200 && !(isGroup && isFormatted(m))))) {
+    if (chatOk && (isPayCmd || S.pay !== "off") && (isPayCmd || (!text.startsWith("/") && !hasPlayerIdNumber(text) && text.length <= 200 && !(isGroup && isFormatted(m))))) {
       if (await payAutoReply(env, chat, text, isGroup, isPayCmd).catch((e) => { console.error("pay", e); return false; })) return;
     }
   }
@@ -4752,9 +4683,10 @@ async function handle(u, env) {
   // "List" / "list." / "/list": every game as a button, tap one = its price list (Copy + Close under it)
   if (/^\/?lists?[\s.!။]*$/i.test(text)) return sendPricePicker(env, chat, await getLang(env, m.from?.id));
   if (/^\/(start|help)(@\w+)?(\s|$)/i.test(text)) {
-    if (isPrivate && env.STATE && owners.includes(String(m.from?.id)) && !(await env.STATE.get("kbon:" + m.from.id).catch(() => null))) {   // bottom keyboard: sent once, it stays until removed
-      await env.STATE.put("kbon:" + m.from.id, "1", { expirationTtl: 7 * 86400 }).catch(() => {});
-      await send({ ...env, replyTo: 0 }, chat, "⌨️ <b>Menu keyboard</b> ဖွင့်ပြီးပါပြီ", { reply_markup: mainKb() });
+    if (isPrivate && env.STATE && owners.includes(String(m.from?.id)) && !(await env.STATE.get("kbrm:" + m.from.id).catch(() => null))) {   // clears the old bottom keyboard once
+      await env.STATE.put("kbrm:" + m.from.id, "1").catch(() => {});
+      const r = await tg(env, "sendMessage", { chat_id: chat, text: "⌨️", reply_markup: { remove_keyboard: true } }).catch(() => null);
+      if (r?.ok) await tg(env, "deleteMessage", { chat_id: chat, message_id: r.result.message_id }).catch(() => {});
     }
     const isAdm = owners.includes(String(m.from?.id)) || (isGroup && (await isAdmin(env, chat, m.from?.id)));   // the Admin button is shown to admins only
     return sendUi(env, chat, MENU_TEXT, helpRows(isAdm, isPrivate), 10 * 60 * 1000);
@@ -4823,6 +4755,7 @@ async function handle(u, env) {
   const answersBot = !!m.reply_to_message?.from?.is_bot && (/🎮/.test(rt0) || isCardText(rt0));
   const bracketForm = isGroup && (/\d{5,}\s*[(（]\s*\d{1,6}\s*[)）]/.test(text) || !!(() => { const q = parseInput(text); return q.id && q.server && /^\d{1,6}$/.test(q.server) && !q.query; })());   // "123456789(2002)" is clear enough without "id"
   if (isGroup && S.idprefix === "on" && idStripped === null && !bracketForm && !answersBot) return;
+  if (isPrivate && !isOwnerUser && !looksLikeIdCheck(text, answersBot)) return;   // customer chatter, amounts, phone numbers: no name check
   const p = parseInput(idStripped !== null ? idStripped : text);
   const repliedToBot = !!m.reply_to_message?.from?.is_bot;
   // In groups stay silent on normal chatter: only react to messages that look like a check.
@@ -4849,7 +4782,7 @@ async function handle(u, env) {
     if (found.length === 1) group = found[0];
     else if (found.length > 1) return chooseGame(env, chat, found, id, server);
     else if ((groups.hidden || []).length && findGroups(groups.hidden, p.query).length) return; // server-dropdown game: no reply
-    else if (known && !p.id && p.tokens.length <= 3) {
+    else if (known && !p.id && p.tokens.length <= 3 && (answersBot || /^(?=[A-Za-z0-9_-]*\d)[A-Za-z0-9_-]{6,}$/.test(p.tokens[0] || ""))) {
       // no game name matched -> treat the text as an ID (some games use letters in IDs)
       group = known;
       id = p.tokens[0];
@@ -4876,6 +4809,34 @@ async function handle(u, env) {
   return runCheck(env, chat, group, id, server);
 }
 
+// A number only counts as a Player ID when it is not an amount (15000, 15,000 ks) or a phone number (09..., +959...).
+// Player IDs are 8+ digits, or any 5+ digit number written as ID(Server). Amounts and phone numbers never start a name check.
+function hasPlayerIdNumber(text) {
+  const t = String(text || "").replace(/(?:\+?959|09)[\d\s-]{7,12}/g, " ").replace(/\d{1,3}(?:,\d{3})+/g, " ");
+  return /\d{8,}/.test(t) || /\d{5,}\s*[(（]\s*\d{1,6}\s*[)）]/.test(t) || ID_WORD.test(t);
+}
+// Private / business chat: a customer message is a name check only when it really looks like one.
+function looksLikeIdCheck(text, answersBot) {
+  if (answersBot) return true;
+  const t = String(text || "").replace(/(?:\+?959|09)[\d\s-]{7,12}/g, " ").replace(/\d{1,3}(?:,\d{3})+/g, " ");
+  if (/\d{5,20}\s*[(（]\s*\d{1,6}\s*[)）]/.test(t)) return true;   // 123456789(2002)
+  if (ID_WORD.test(t)) return true;                                  // id 123456789
+  const q = parseInput(t);
+  if (!q.id) return false;
+  if (q.server && /^\d{1,6}$/.test(q.server)) return q.id.length >= 6;   // 123456789 2002
+  return q.id.length >= 8;                                             // a bare long number
+}
+// The same ID + game + server in the same chat is not checked twice within 2 minutes (re-sent receipts, repeated messages).
+const DUP_CHECK = new Map();
+function recentDup(env, chat, key) {
+  if (env.ownerKb) return false;   // the owner may re-check at any time
+  const k = chat + "|" + key, now = Date.now();
+  if (DUP_CHECK.size > 1500) DUP_CHECK.clear();
+  if (now - (DUP_CHECK.get(k) || 0) < 2 * 60 * 1000) return true;
+  DUP_CHECK.set(k, now);
+  return false;
+}
+
 /* ---------- Payment auto-reply (KPay / Wave / ...) ----------
    A message that mentions a payment method (kpay, wave, aya pay ... or any name listed in the store's
    Firestore "paymentMethods") gets that method's account NAME + NUMBER back, with native Copy buttons
@@ -4897,16 +4858,34 @@ const PAY_GENERIC = [
   "payment", "pay", "paying", "transfer", "bank", "banking", "mobile banking", "pay လုပ်", "pay နံပါတ်", "account number", "acc number", "ငွေလွှဲ", "ငွေလွဲ", "ငွေပေးချေ", "ငွေသွင်း", "ငွေပေး",
   "ဘဏ်", "လွှဲရ", "လွဲရ", "လွှဲမယ်", "လွဲမယ်", "ပေးရမ", "ပေးမယ်", "ပေးချေ", "ကျသင့်ငွေ", "ဘယ်လောက်လွှဲ", "ပိုက်ဆံလွှဲ", "ငွေကြေး",
   "အကောင့်နံပါတ်", "ဘယ်ကိုလွှဲ", "ဘယ်လိုလွှဲ", "ဘယ်လိုပေး", "ဘယ်နံပါတ်", "ဘဏ်နံပါတ်",
+  "ငွေလွှဲရန်", "လွှဲရမ", "လွဲရမ", "ပေးရမှာ", "ပေးရမလား", "ဘာနဲ့ပေး", "ဘယ်ကနေပေး", "ပိုက်ဆံပေး", "ငွေပေးချေ", "အကောင့်", "account", "acc no", "pay ပေး", "payment ပေး", "payment info", "payment method",
 ];
 let PAYM = { t: 0, list: [] };
 let PAYERR = "";   // why the store's payment list could not be read (shown in /health)
-// The store keeps payment accounts admin-only in Firestore (rules), so the bot cannot read them.
-// Payment methods are added from the bot itself: /addpay KPay | 09123456789 | U Mg Mg   (kept in storage).
+// Payment methods come from the store (order worker /bot-payment-methods, shared secret BOT_PAY_KEY).
+// /addpay entries are the fallback when the store list cannot be read.
+const ORDER_WORKER = "https://telegram-order.pca-game-store.workers.dev";
+async function storePayMethods(env) {
+  if (!env.BOT_PAY_KEY) { PAYERR = "BOT_PAY_KEY secret မထည့်ရသေးပါ"; return []; }
+  const req = new Request(ORDER_WORKER + "/bot-payment-methods", { method: "POST", headers: { "X-Bot-Key": env.BOT_PAY_KEY } });
+  // Same-account workers cannot call each other by URL: use the service binding ORDER.
+  const res = await (env.ORDER ? env.ORDER.fetch(req) : fetch(req));
+  const d = await res.json().catch(() => null);
+  if (!res.ok || !d?.ok) { PAYERR = "Store payment list ဖတ်မရပါ (HTTP " + res.status + ")" + (env.ORDER ? "" : " — Service binding ORDER ထည့်ပါ"); return []; }
+  return Object.entries(d.methods || {})
+    .map(([id, m]) => ({ ...m, id, order: Number(m.order) || 0 }))
+    .filter((m) => m.name && m.number)
+    .sort((a, b) => a.order - b.order);
+}
 async function getPayMethods(env) {
   if (PAYM.list.length && Date.now() - PAYM.t < 2 * 60 * 1000) return PAYM.list;
-  const custom = env.STATE ? await env.STATE.get("cfg:pay", "json").catch(() => null) : null;
-  const out = (Array.isArray(custom) ? custom : []).filter((c) => c && c.name && c.number).map((c, i) => ({ id: "c" + i, order: i, ...c }));
-  PAYERR = out.length ? "" : "မထည့်ရသေးပါ — /addpay KPay | 09123456789 | နာမည် နဲ့ ထည့်ပါ (Store ရဲ့ Firestore rules က Bot ကို မဖတ်ခွင့်ပေးထားလို့)";
+  PAYERR = "";
+  let out = await storePayMethods(env).catch((e) => { PAYERR = "Store payment list ဖတ်မရပါ: " + e.message; return []; });
+  if (!out.length) {
+    const custom = env.STATE ? await env.STATE.get("cfg:pay", "json").catch(() => null) : null;
+    out = (Array.isArray(custom) ? custom : []).filter((c) => c && c.name && c.number).map((c, i) => ({ id: "c" + i, order: i, ...c }));
+  }
+  if (!out.length && !PAYERR) PAYERR = "Payment method မရှိသေးပါ";
   PAYM = { t: Date.now(), list: out };
   return out;
 }
@@ -4919,13 +4898,14 @@ function hasWord(text, w) {
 }
 // "I already paid" chatter must NOT trigger the account details again.
 const PAY_DONE = /လွှဲ(ပြီး|လိုက်ပြီ|ထား)|လွဲ(ပြီး|လိုက်ပြီ|ထား)|ပေးပြီး|ပေးလိုက်ပြီ|ပို့ပြီး|ပို့လိုက်ပြီ|သွင်းပြီး|သွင်းထား|\bpaid\b|\bdone\b|\bsent\b|receipt|slip|screenshot/i;
+const PAY_REASK = /[?？]|ဘယ်(ကို|လို|နံပါတ်|မှာ|ဘက်)|နံပါတ်\s*(လေး|ပေး|ပို့)|ပေးပါ|ပို့ပါ|ပြောပါ|\bacc|account/i;
 const PAY_ASK = /[?？]|ဘယ်|လား|ပေးပါ|ပို့ပါ|ပြောပါ|ရှိ|number|နံပါတ်|\bno\b|\bacc/i;
 // Which payment methods does this text ask for? -> { list, all }
 async function payWanted(env, text, forced) {
   const methods = await getPayMethods(env);
   if (!methods.length) return { list: [], all: false };
-  if (!forced && PAY_DONE.test(text)) return { list: [], all: false };
-  const t = normText(text);
+  if (!forced && PAY_DONE.test(text) && !PAY_REASK.test(text)) return { list: [], all: false };
+  const t = normText(text).replace(/ှွ/g, "ွှ").replace(/ှု/g, "ုှ");
   const hit = new Map();
   for (const g of PAY_GROUPS) {
     if (!g.words.some((w) => hasWord(t, w))) continue;
@@ -5020,6 +5000,7 @@ const SCAN_CONCURRENCY = 6;      // parallel provider calls
 const SCAN_BUDGET_MS = 24000;    // stop launching new checks after this (waitUntil limit is ~30s)
 
 async function autoScan(env, chat, groups, id, server) {
+  if (recentDup(env, chat, "a:" + id + ":" + (server || ""))) return;
   if (await maintBlock(env, chat)) return;
   // With a Server ID -> games that need one; without -> ID-only games.
   groups = groups.filter((g) => !g.dropdown && (server ? !g.idOnly : g.idOnly));
@@ -5169,6 +5150,15 @@ async function onCallback(q, env) {
     return tg(env, "editMessageReplyMarkup", { chat_id: chat, message_id: q.message.message_id, reply_markup: { inline_keyboard: rows } });
   }
 
+  if (tag === "mn") {   // owner actions inside the /start menu
+    if (inGroup || !owners.includes(String(q.from.id)))
+      return tg(env, "answerCallbackQuery", { callback_query_id: q.id, text: "⛔ Owner ပဲ သုံးလို့ရပါတယ်", show_alert: true });
+    await tg(env, "answerCallbackQuery", { callback_query_id: q.id });
+    await tg(env, "deleteMessage", { chat_id: chat, message_id: q.message.message_id }).catch(() => {});
+    if (gid === "price") return sendPricePicker({ ...env, replyTo: 0 }, chat, await getLang(env, q.from.id));
+    return postFlow({ ...env, requester: q.from.id, junk: true }, { chat: q.message.chat, from: q.from, message_id: 0, text: "/" + gid });
+  }
+
   // Help menu (/start): each button opens one page in place, "back" returns to the menu.
   if (tag === "h") {
     let page = gid === "0" ? MENU_TEXT : gid === "a" ? ADMIN_MENU_TEXT : (HELP_PAGES[gid] || ADMIN_PAGES[gid] || [])[1];
@@ -5277,6 +5267,7 @@ function ask(env, chat, group, text, placeholder) {
 }
 
 async function runCheck(env, chat, group, id, server) {
+  if (id && recentDup(env, chat, "r:" + group.key + ":" + id + ":" + (server || ""))) return;
   if (await maintBlock(env, chat)) return;
   if (env.STATE) await env.STATE.put("g:" + chat, group.key, { expirationTtl: 86400 });
 
